@@ -14,9 +14,14 @@ const app = express();
 
 
 // CORS
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://hirehub-sage.vercel.app",
+];
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: allowedOrigins,
     exposedHeaders: ["Content-Disposition"],
   })
 );
