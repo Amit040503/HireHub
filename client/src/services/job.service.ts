@@ -1,6 +1,20 @@
 
 import api from "./api";
 
+
+// ================================
+// GET ALL JOB CATEGORIES
+// ================================
+
+export const getJobCategories = async (): Promise<string[]> => {
+  const response = await api.get<{
+    success: boolean;
+    categories: string[];
+  }>("/jobs/categories");
+
+  return response.data.categories;
+};
+
 // ================================
 // JOB TYPES
 // ================================

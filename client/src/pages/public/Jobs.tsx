@@ -10,6 +10,7 @@ import JobFilters from "../../components/jobs/JobFilters";
 
 import {
   getAllJobs,
+  getJobCategories,
   type Job,
 } from "../../services/job.service";
 
@@ -17,6 +18,7 @@ function Jobs() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
 
   const [search, setSearch] = useState(
     searchParams.get("search") || ""
@@ -39,6 +41,22 @@ function Jobs() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
+  // Fetch all available job categories
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const result = await getJobCategories();
+        setCategories(result);
+      } catch (error) {
+        console.error("Fetch job categories error:", error);
+        setCategories([]);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+
+  // Fetch jobs
   const fetchJobs = useCallback(async () => {
     try {
       setLoading(true);
@@ -106,6 +124,7 @@ function Jobs() {
     page,
   ]);
 
+  // Debounced job fetching
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchJobs();
@@ -129,6 +148,7 @@ function Jobs() {
     setSearchParams(params, { replace: true });
   }, [search, location, setSearchParams]);
 
+  // Clear all filters
   const handleClearFilters = () => {
     setSearch("");
     setLocation("");
@@ -142,6 +162,7 @@ function Jobs() {
     setPage(1);
   };
 
+  // Handle filter changes
   const handleFilterChange = (
     setter: (value: string) => void,
     value: string
@@ -230,6 +251,7 @@ function Jobs() {
               setCategory={(value) =>
                 handleFilterChange(setCategory, value)
               }
+              categories={categories}
               workMode={workMode}
               setWorkMode={(value) =>
                 handleFilterChange(setWorkMode, value)

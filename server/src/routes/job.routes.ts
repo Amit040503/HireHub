@@ -8,6 +8,7 @@ import {
   getMyJobs,
   updateJob,
   deleteJob,
+  getJobCategories,
 } from "../controllers/job.controller.js";
 
 import { protect } from "../middleware/auth.middleware.js";
@@ -30,6 +31,8 @@ router.get(
 router.post("/", protect, authorize("recruiter"), createJob);
 router.put("/:id", protect, authorize("recruiter"), updateJob);
 router.delete("/:id", protect, authorize("recruiter"), deleteJob);
+// Public job categories
+router.get("/categories", getJobCategories);
 
 // Public single-job route
 router.get("/:id", getJobById);

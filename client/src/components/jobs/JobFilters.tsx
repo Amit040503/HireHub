@@ -23,6 +23,7 @@ interface JobFiltersProps {
 
   category: string;
   setCategory: (value: string) => void;
+  categories: string[];
 
   workMode: string;
   setWorkMode: (value: string) => void;

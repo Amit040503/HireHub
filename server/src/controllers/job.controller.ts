@@ -171,7 +171,7 @@ export const getAllJobs = async (
     const escapeRegex = (value: string) =>
       value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-    // Keyword search: title, company or description
+    // Keyword search: title, company, description and skills
     if (typeof search === "string" && search.trim()) {
       const safeSearch = escapeRegex(search.trim());
 
@@ -179,6 +179,7 @@ export const getAllJobs = async (
         { title: { $regex: safeSearch, $options: "i" } },
         { company: { $regex: safeSearch, $options: "i" } },
         { description: { $regex: safeSearch, $options: "i" } },
+        { skills: { $regex: safeSearch, $options: "i" } },
       ];
     }
 
@@ -440,6 +441,47 @@ export const deleteJob = async (
     res.status(500).json({
       success: false,
       message: "Unable to delete job",
+    });
+  }
+};
+
+// ================================
+// GET ALL OPEN JOB CATEGORIES
+// ================================
+
+export const getJobCategories = async (
+  _req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const categories = await Job.distinct("category", {
+      status: "open",
+    });
+
+    const uniqueCategories = categories
+      .filter(
+        (category): category is string =>
+          typeof category === "string" && category.trim().length > 0
+      )
+      .map((category) => category.trim())
+      .filter(
+        (category, index, array) =>
+          array.findIndex(
+            (item) => item.toLowerCase() === category.toLowerCase()
+          ) === index
+      )
+      .sort((a, b) => a.localeCompare(b));
+
+    res.status(200).json({
+      success: true,
+      categories: uniqueCategories,
+    });
+  } catch (error) {
+    console.error("Get Job Categories Error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to fetch job categories",
     });
   }
 };
