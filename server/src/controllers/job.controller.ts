@@ -57,118 +57,7 @@ export const createJob = async (
   }
 };
 
-// GET ALL JOBS - Public
-// Supports search, filters, sorting and pagination
-export const getAllJobs = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
-  try {
-    const {
-      search,
-      location,
-      employmentType,
-      experience,
-      sort = "newest",
-    } = req.query;
 
-    const page = Math.max(
-      1,
-      Math.floor(Number(req.query.page) || 1)
-    );
-
-    const limit = Math.min(
-      50,
-      Math.max(1, Math.floor(Number(req.query.limit) || 10))
-    );
-
-    const skip = (page - 1) * limit;
-
-    const filter: Record<string, unknown> = {
-      status: "open",
-    };
-
-    // Search by title, company or description
-    if (typeof search === "string" && search.trim()) {
-      const safeSearch = search.trim().replace(
-        /[.*+?^${}()|[\]\\]/g,
-        "\\$&"
-      );
-
-      filter.$or = [
-        { title: { $regex: safeSearch, $options: "i" } },
-        { company: { $regex: safeSearch, $options: "i" } },
-        { description: { $regex: safeSearch, $options: "i" } },
-      ];
-    }
-
-    // Filter by location
-    if (typeof location === "string" && location.trim()) {
-      const safeLocation = location.trim().replace(
-        /[.*+?^${}()|[\]\\]/g,
-        "\\$&"
-      );
-
-      filter.location = {
-        $regex: safeLocation,
-        $options: "i",
-      };
-    }
-
-    // Filter by employment type
-    if (typeof employmentType === "string" && employmentType.trim()) {
-      filter.employmentType = employmentType.trim();
-    }
-
-    // Filter by experience
-    if (typeof experience === "string" && experience.trim()) {
-      const safeExperience = experience.trim().replace(
-        /[.*+?^${}()|[\]\\]/g,
-        "\\$&"
-      );
-
-      filter.experience = {
-        $regex: safeExperience,
-        $options: "i",
-      };
-    }
-
-    // Sorting
-    const sortOption =
-      sort === "oldest"
-        ? { createdAt: 1 as const }
-        : { createdAt: -1 as const };
-
-    // Fetch jobs and count simultaneously
-    const [jobs, totalJobs] = await Promise.all([
-      Job.find(filter)
-        .populate("recruiter", "fullName email")
-        .sort(sortOption)
-        .skip(skip)
-        .limit(limit),
-
-      Job.countDocuments(filter),
-    ]);
-
-    res.status(200).json({
-      success: true,
-      count: jobs.length,
-      totalJobs,
-      currentPage: page,
-      totalPages: Math.ceil(totalJobs / limit),
-      hasNextPage: page * limit < totalJobs,
-      hasPreviousPage: page > 1,
-      jobs,
-    });
-  } catch (error) {
-    console.error("Get jobs error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Unable to fetch jobs",
-    });
-  }
-};
 
 
 // GET MY JOBS - Logged-in recruiter only
@@ -241,6 +130,197 @@ export const getJobById = async (
     });
   }
 };
+
+// GET ALL JOBS - Public
+// Supports search, filters, sorting and pagination
+export const getAllJobs = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const {
+      search,
+      location,
+      employmentType,
+      experience,
+      category,
+      workMode,
+      salaryMin,
+      salaryMax,
+      postedWithin,
+      sort = "newest",
+    } = req.query;
+
+    const page = Math.max(
+      1,
+      Math.floor(Number(req.query.page) || 1)
+    );
+
+    const limit = Math.min(
+      50,
+      Math.max(1, Math.floor(Number(req.query.limit) || 10))
+    );
+
+    const skip = (page - 1) * limit;
+
+    const filter: Record<string, unknown> = {
+      status: "open",
+    };
+
+    // Helper: safely escape user input for regex
+    const escapeRegex = (value: string) =>
+      value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    // Keyword search: title, company or description
+    if (typeof search === "string" && search.trim()) {
+      const safeSearch = escapeRegex(search.trim());
+
+      filter.$or = [
+        { title: { $regex: safeSearch, $options: "i" } },
+        { company: { $regex: safeSearch, $options: "i" } },
+        { description: { $regex: safeSearch, $options: "i" } },
+      ];
+    }
+
+    // Location filter
+    if (typeof location === "string" && location.trim()) {
+      filter.location = {
+        $regex: escapeRegex(location.trim()),
+        $options: "i",
+      };
+    }
+
+    // Employment type filter
+    if (
+      typeof employmentType === "string" &&
+      employmentType.trim()
+    ) {
+      filter.employmentType = employmentType.trim();
+    }
+
+    // Experience filter
+    if (
+      typeof experience === "string" &&
+      experience.trim()
+    ) {
+      filter.experience = {
+        $regex: escapeRegex(experience.trim()),
+        $options: "i",
+      };
+    }
+
+    // Category filter - case-insensitive partial matching
+    if (typeof category === "string" && category.trim()) {
+      filter.category = {
+        $regex: escapeRegex(category.trim()),
+        $options: "i",
+      };
+    }
+    // Work mode filter
+    if (
+      typeof workMode === "string" &&
+      ["Remote", "Hybrid", "On-site"].includes(workMode)
+    ) {
+      filter.workMode = workMode;
+    }
+
+    // Salary filters
+    const minSalary =
+      typeof salaryMin === "string" && salaryMin.trim()
+        ? Number(salaryMin)
+        : undefined;
+
+    const maxSalary =
+      typeof salaryMax === "string" && salaryMax.trim()
+        ? Number(salaryMax)
+        : undefined;
+
+    if (
+      (minSalary !== undefined &&
+        (!Number.isFinite(minSalary) || minSalary < 0)) ||
+      (maxSalary !== undefined &&
+        (!Number.isFinite(maxSalary) || maxSalary < 0))
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid salary filter",
+      });
+      return;
+    }
+
+    if (
+      minSalary !== undefined &&
+      maxSalary !== undefined &&
+      maxSalary < minSalary
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Maximum salary cannot be less than minimum salary",
+      });
+      return;
+    }
+
+    // Find jobs whose salary range overlaps the requested range
+    if (minSalary !== undefined) {
+      filter.salaryMax = { $gte: minSalary };
+    }
+
+    if (maxSalary !== undefined) {
+      filter.salaryMin = { $lte: maxSalary };
+    }
+
+    // Date posted filter
+    if (
+      typeof postedWithin === "string" &&
+      ["1", "7", "30"].includes(postedWithin)
+    ) {
+      const days = Number(postedWithin);
+      const cutoff = new Date();
+
+      cutoff.setDate(cutoff.getDate() - days);
+
+      filter.createdAt = {
+        $gte: cutoff,
+      };
+    }
+
+    // Sorting
+    const sortOption =
+      sort === "oldest"
+        ? { createdAt: 1 as const }
+        : { createdAt: -1 as const };
+
+    // Fetch jobs and count simultaneously
+    const [jobs, totalJobs] = await Promise.all([
+      Job.find(filter)
+        .populate("recruiter", "fullName email")
+        .sort(sortOption)
+        .skip(skip)
+        .limit(limit),
+
+      Job.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      count: jobs.length,
+      totalJobs,
+      currentPage: page,
+      totalPages: Math.ceil(totalJobs / limit),
+      hasNextPage: page * limit < totalJobs,
+      hasPreviousPage: page > 1,
+      jobs,
+    });
+  } catch (error) {
+    console.error("Get jobs error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to fetch jobs",
+    });
+  }
+};
+
 
 // UPDATE JOB - Owner recruiter only
 export const updateJob = async (

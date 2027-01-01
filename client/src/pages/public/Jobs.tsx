@@ -17,14 +17,21 @@ function Jobs() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [jobs, setJobs] = useState<Job[]>([]);
+
   const [search, setSearch] = useState(
     searchParams.get("search") || ""
   );
   const [location, setLocation] = useState(
     searchParams.get("location") || ""
   );
+
   const [employmentType, setEmploymentType] = useState("All");
   const [experience, setExperience] = useState("");
+  const [category, setCategory] = useState("All");
+  const [workMode, setWorkMode] = useState("All");
+  const [salaryMin, setSalaryMin] = useState("");
+  const [salaryMax, setSalaryMax] = useState("");
+  const [postedWithin, setPostedWithin] = useState("All");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -40,9 +47,35 @@ function Jobs() {
       const result = await getAllJobs({
         search: search.trim() || undefined,
         location: location.trim() || undefined,
+
         employmentType:
-          employmentType !== "All" ? employmentType : undefined,
+          employmentType !== "All"
+            ? employmentType
+            : undefined,
+
         experience: experience.trim() || undefined,
+
+        category:
+          category !== "All" ? category : undefined,
+
+        workMode:
+          workMode !== "All" ? workMode : undefined,
+
+        salaryMin:
+          salaryMin.trim() !== ""
+            ? Number(salaryMin)
+            : undefined,
+
+        salaryMax:
+          salaryMax.trim() !== ""
+            ? Number(salaryMax)
+            : undefined,
+
+        postedWithin:
+          postedWithin !== "All"
+            ? (postedWithin as "1" | "7" | "30")
+            : undefined,
+
         page,
         limit: 9,
         sort: "newest",
@@ -56,10 +89,22 @@ function Jobs() {
       setError("Unable to load jobs. Please try again.");
       setJobs([]);
       setTotalJobs(0);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, [search, location, employmentType, experience, page]);
+  }, [
+    search,
+    location,
+    employmentType,
+    experience,
+    category,
+    workMode,
+    salaryMin,
+    salaryMax,
+    postedWithin,
+    page,
+  ]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -69,11 +114,17 @@ function Jobs() {
     return () => clearTimeout(timer);
   }, [fetchJobs]);
 
+  // Keep search and location in the URL
   useEffect(() => {
     const params = new URLSearchParams();
 
-    if (search.trim()) params.set("search", search.trim());
-    if (location.trim()) params.set("location", location.trim());
+    if (search.trim()) {
+      params.set("search", search.trim());
+    }
+
+    if (location.trim()) {
+      params.set("location", location.trim());
+    }
 
     setSearchParams(params, { replace: true });
   }, [search, location, setSearchParams]);
@@ -83,6 +134,11 @@ function Jobs() {
     setLocation("");
     setEmploymentType("All");
     setExperience("");
+    setCategory("All");
+    setWorkMode("All");
+    setSalaryMin("");
+    setSalaryMax("");
+    setPostedWithin("All");
     setPage(1);
   };
 
@@ -98,7 +154,12 @@ function Jobs() {
     search.trim() !== "" ||
     location.trim() !== "" ||
     employmentType !== "All" ||
-    experience.trim() !== "";
+    experience.trim() !== "" ||
+    category !== "All" ||
+    workMode !== "All" ||
+    salaryMin !== "" ||
+    salaryMax !== "" ||
+    postedWithin !== "All";
 
   return (
     <>
@@ -165,6 +226,27 @@ function Jobs() {
               setExperience={(value) =>
                 handleFilterChange(setExperience, value)
               }
+              category={category}
+              setCategory={(value) =>
+                handleFilterChange(setCategory, value)
+              }
+              workMode={workMode}
+              setWorkMode={(value) =>
+                handleFilterChange(setWorkMode, value)
+              }
+              salaryMin={salaryMin}
+              setSalaryMin={(value) =>
+                handleFilterChange(setSalaryMin, value)
+              }
+              salaryMax={salaryMax}
+              setSalaryMax={(value) =>
+                handleFilterChange(setSalaryMax, value)
+              }
+              postedWithin={postedWithin}
+              setPostedWithin={(value) =>
+                handleFilterChange(setPostedWithin, value)
+              }
+              onClear={handleClearFilters}
             />
           </aside>
 

@@ -56,6 +56,15 @@ export interface JobFilters {
   location?: string;
   employmentType?: string;
   experience?: string;
+
+  category?: string;
+  workMode?: string;
+
+  salaryMin?: number;
+  salaryMax?: number;
+
+  postedWithin?: "1" | "7" | "30";
+
   sort?: "newest" | "oldest";
   page?: number;
   limit?: number;
